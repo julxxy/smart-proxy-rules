@@ -1,6 +1,6 @@
 # ============================================================
 # Clash Meta for Android 配置
-# 功能：多机场订阅整合 · 自动延迟优选 · 按需分流
+# 功能：多订阅源整合 · 自动延迟优选 · 按需分流
 # ============================================================
 
 mode: rule
@@ -24,7 +24,7 @@ dns:
   fake-ip-filter: ["*.lan", "*.localdomain", "*.localhost", "*.local", "*.home.arpa", "*.direct", time.*.com, time.*.gov, ntp.*.com, "*.ntp.org.cn", "+.pool.ntp.org", "+.msftconnecttest.com", "+.msftncsi.com", "+.music.163.com", "+.126.net", "geosite:cn"]
 
 # ============================================================
-# 1. 机场订阅源 (Proxy Providers)
+# 1. 订阅源 (Proxy Providers)
 # ============================================================
 # 公共配置锚点
 _ua: &ua { User-Agent: ["clash.meta"] }                                                                # 模拟 Clash Meta 的 User-Agent 请求头

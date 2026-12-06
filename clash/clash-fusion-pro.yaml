@@ -33,7 +33,7 @@ dns:
   fake-ip-filter: ["+.github.com", "+.githubusercontent.com", "+.githubassets.com", "+.brew.sh", "ghcr.io", "*.lan", "*.localdomain", "*.example", "*.invalid", "*.localhost", "*.test", "*.local", "*.home.arpa", "*.direct", time.*.com, time.*.gov, time.*.edu.cn, time.*.apple.com, ntp.*.com, "*.time.edu.cn", "*.ntp.org.cn", "+.pool.ntp.org", "+.msftconnecttest.com", "+.msftncsi.com", "+.stun.*.*", "+.stun.*.*.*", "geosite:cn"]
 
 # ============================================================
-# 机场订阅
+# 订阅源
 # ============================================================
 # 公共配置锚点
 _ua: &ua { User-Agent: ["clash.meta"] }                                                                # 模拟 Clash Meta 的 User-Agent 请求头
