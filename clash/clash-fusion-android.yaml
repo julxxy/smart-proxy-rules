@@ -8,46 +8,34 @@ mode: rule
 profile:
   store-selected: true  # 重启路由器后记住上次选择的节点
 
-# ------------------------------------------------------------
-# DNS
-# ------------------------------------------------------------
 dns:
   enable: true
   ipv6: false
-  default-nameserver: [114.114.114.114, 119.29.29.29, 223.5.5.5] # 用于解析 DoT/DoH 服务器域名，必须为直连 IP
   enhanced-mode: fake-ip
   fake-ip-range: 198.18.0.1/16
-  use-hosts: true
-  respect-rules: true # DNS 查询遵循代理规则，防止泄露
-  nameserver: ["https://doh.pub/dns-query","https://dns.cloudflare.com/dns-query"] # 改成 DoH，国内域名解析不泄露
-  proxy-server-nameserver: ["https://doh.pub/dns-query", "https://dns.alidns.com/dns-query"] # 解析代理服务器地址，走国内 DNS 降低握手延迟
+  respect-rules: true
+  fake-ip-filter-mode: blacklist
+  default-nameserver: [223.5.5.5, 119.29.29.29]
+  proxy-server-nameserver: ["https://dns.alidns.com/dns-query", "https://doh.pub/dns-query"]
+  direct-nameserver: ["https://dns.alidns.com/dns-query", "https://doh.pub/dns-query"]
+  nameserver: ["https://dns.cloudflare.com/dns-query#Proxy", "https://dns.google/dns-query#Proxy"]
   nameserver-policy:
-    "geosite:private": ["system", "10.1.2.1"]
-    "geosite:cn": ["https://doh.pub/dns-query", "https://dns.alidns.com/dns-query"]
-    "geosite:geolocation-!cn": ["https://doh.dns.sb/dns-query", "https://dns.cloudflare.com/dns-query"]
-  fallback: ["https://doh.dns.sb/dns-query", "https://dns.cloudflare.com/dns-query", "https://dns.twnic.tw/dns-query", "tls://8.8.4.4:853", tls://1.1.1.1, tls://8.8.8.8] # 境外加密 DNS，用于被污染域名
-  fallback-filter: { geoip: true, geoip-code: CN, geosite: [gfw], ipcidr: [240.0.0.0/4, 0.0.0.0/32], domain: [+.google.com, +.facebook.com, +.youtube.com] }
-  fake-ip-filter: ["*.lan", "*.localdomain", "*.localhost", "*.local", "time.*.com", "time.*.gov", "ntp.*.com", "*.ntp.org.cn", "+.music.163.com", "+.126.net"] # 这些域名返回真实 IP，不走 Fake-IP
+    "geosite:cn": ["https://dns.alidns.com/dns-query#DIRECT", "https://doh.pub/dns-query#DIRECT"]
+  fake-ip-filter: ["*.lan", "*.localdomain", "*.localhost", "*.local", "*.home.arpa", "*.direct", time.*.com, time.*.gov, ntp.*.com, "*.ntp.org.cn", "+.pool.ntp.org", "+.msftconnecttest.com", "+.msftncsi.com", "+.music.163.com", "+.126.net", "geosite:cn"]
 
-# ------------------------------------------------------------
-# 1. 机场订阅源
-# ------------------------------------------------------------
+# ============================================================
+# 1. 机场订阅源 (Proxy Providers)
+# ============================================================
+# 公共配置锚点
+_ua: &ua { User-Agent: ["clash.meta"] }                                                                # 模拟 Clash Meta 的 User-Agent 请求头
+_hc: &hc { enable: true, url: "https://www.gstatic.com/generate_204", interval: 300 }                  # 订阅源健康检查配置
+_mp: &my_proxy_providers [dogess, danta]                                                               # 订阅池列表：新增/删除机场只改这一行，所有策略组自动同步
+_ef: &ef "(?i)Remain|Expired|官网|如需|套餐|去除|剩余|距离|Reset|重置|流量|http|直接|使用|引导|推荐|ninja" # 排除广告/到期/套餐等无效节点
+
 proxy-providers:
-  dogess:
-    type: http
-    path: ./proxy_providers/dogess.yaml # 主订阅源文件名, 推荐使用订阅商名
-    url: "待填写"  # ← 填写订阅链接
-    interval: 86400
-    health-check: { enable: true, url: http://www.gstatic.com/generate_204, interval: 300 }
-
-  danta:
-    type: http
-    path: ./proxy_providers/danta.yaml # 备用订阅源文件名, 推荐使用订阅商名
-    url: "待填写"  # ← 填写订阅链接
-    interval: 86400
-    health-check: { enable: true, url: http://www.gstatic.com/generate_204, interval: 300 }
-
-  # 如有更多机场，继续在此追加，格式同上 ↑
+  dogess: { type: http, path: ./proxy_providers/dogess.yaml, url: "待填写", interval: 86400, health-check: *hc, header: *ua, exclude-filter: *ef }
+  danta:  { type: http, path: ./proxy_providers/danta.yaml,  url: "待填写", interval: 86400, health-check: *hc, header: *ua, exclude-filter: *ef }
+  # 如有更多机场，继续在此追加并同步加入上方 _mp 列表 ↑
 
 # ============================================================
 # 2. 策略组 (Proxy Groups)
@@ -55,213 +43,53 @@ proxy-providers:
 proxy-groups:
   # 兼容 Surge 规则文件中的 PROXY 目标，桥接到 🚀节点选择
   - { name: Proxy, type: select, hidden: true, proxies: [🚀节点选择] }
+  - { name: 🚀节点选择, type: select, proxies: [🇹🇼台湾组, 🇯🇵日本组, 🇰🇷韩国组, 🇺🇸美国组, 🇸🇬新加坡组, 🇭🇰香港组, 🌏其他地区, DIRECT] }
 
-  - name: 🚀节点选择  # 日常在面板里手动切换的主入口
-    type: select
-    proxies: [🇹🇼台湾组, 🇯🇵日本组, 🇰🇷韩国组, 🇺🇸美国组, 🇸🇬新加坡组, 🇭🇰香港组, 🌏其他地区, DIRECT]
+  # 各地区自动测速组
+  - { name: 🇹🇼台湾组,   type: url-test, use: *my_proxy_providers, url: "http://www.gstatic.com/generate_204", interval: 300, tolerance: 30,  filter: "(?i)(🇹🇼|台湾|台灣|TW|Taiwan)" }
+  - { name: 🇯🇵日本组,   type: url-test, use: *my_proxy_providers, url: "http://www.gstatic.com/generate_204", interval: 300, tolerance: 30,  filter: "(?i)(🇯🇵|日本|JP|Japan|东京|大阪)" }
+  - { name: 🇰🇷韩国组,   type: url-test, use: *my_proxy_providers, url: "http://www.gstatic.com/generate_204", interval: 300, tolerance: 30,  filter: "(?i)(🇰🇷|韩国|KR|Korea|首尔)" }
+  - { name: 🇺🇸美国组,   type: url-test, use: *my_proxy_providers, url: "http://www.gstatic.com/generate_204", interval: 300, tolerance: 200, filter: "(?i)(🇺🇸|美国|US|United States|洛杉|纽约|西雅)" }
+  - { name: 🇸🇬新加坡组, type: url-test, use: *my_proxy_providers, url: "http://www.gstatic.com/generate_204", interval: 300, tolerance: 20,  filter: "(?i)(🇸🇬|新加坡|SG|Singapore|狮城)" }
+  - { name: 🇭🇰香港组,   type: url-test, use: *my_proxy_providers, url: "http://www.gstatic.com/generate_204", interval: 300, tolerance: 10,  filter: "(?i)(🇭🇰|香港|HK|Hong Kong|HongKong)" }
+  - { name: 🌏其他地区, type: url-test, use: *my_proxy_providers, url: "http://www.gstatic.com/generate_204", interval: 300, tolerance: 100, filter: "(?i)^(?!.*(🇹🇼|台湾|台灣|TW|Taiwan|🇯🇵|日本|JP|Japan|东京|大阪|🇰🇷|韩国|KR|Korea|首尔|🇺🇸|美国|US|United States|洛杉|纽约|西雅|🇸🇬|新加坡|SG|Singapore|狮城|🇭🇰|香港|HK|Hong Kong|HongKong)).*" }
 
-  - name: 🇹🇼台湾组
-    type: url-test
-    url: http://www.gstatic.com/generate_204
-    interval: 300
-    tolerance: 30  # 延迟差超过 30 ms 才切换，降低 IP 变动频率
-    filter: "(?i)(🇹🇼|台湾|台灣|TW|Taiwan)"
-    use: [dogess, danta]
-
-  - name: 🇯🇵日本组
-    type: url-test
-    url: http://www.gstatic.com/generate_204
-    interval: 300
-    tolerance: 30
-    filter: "(?i)(🇯🇵|日本|JP|Japan|东京|大阪)"
-    use: [dogess, danta]
-
-  - name: 🇰🇷韩国组
-    type: url-test
-    url: http://www.gstatic.com/generate_204
-    interval: 300
-    tolerance: 30
-    filter: "(?i)(🇰🇷|韩国|KR|Korea|首尔)"
-    use: [dogess, danta]
-
-  - name: 🇺🇸美国组
-    type: url-test
-    url: http://www.gstatic.com/generate_204
-    interval: 300
-    tolerance: 200
-    filter: "(?i)(🇺🇸|美国|US|United States|洛杉|纽约|西雅)"
-    use: [dogess, danta]
-
-  - name: 🇸🇬新加坡组
-    type: url-test
-    url: http://www.gstatic.com/generate_204
-    interval: 300
-    tolerance: 20
-    filter: "(?i)(🇸🇬|新加坡|SG|Singapore|狮城)"
-    use: [dogess, danta]
-
-  - name: 🇭🇰香港组
-    type: url-test
-    url: http://www.gstatic.com/generate_204
-    interval: 300
-    tolerance: 10
-    filter: "(?i)(🇭🇰|香港|HK|Hong Kong|HongKong)"
-    use: [dogess, danta]
-
-  # 不属于上述 6 个地区的所有节点
-  - name: 🌏其他地区
-    type: url-test
-    url: http://www.gstatic.com/generate_204
-    interval: 300
-    tolerance: 100
-    filter: "(?i)^(?!.*(🇹🇼|台湾|台灣|TW|Taiwan|🇯🇵|日本|JP|Japan|东京|大阪|🇰🇷|韩国|KR|Korea|首尔|🇺🇸|美国|United States|洛杉|纽约|西雅|🇸🇬|新加坡|SG|Singapore|狮城|🇭🇰|香港|HK|Hong Kong|HongKong)).*"
-    use: [dogess, danta]
-
-  # 应用服务专区：针对特定服务的专用分流，主开关 "📦应用服务" 切一次全部应用同步生效；各服务也可单独覆盖
-  - { name: 📦应用服务, type: select, proxies: [ 🇹🇼台湾组, 🇭🇰香港组, 🇯🇵日本组, 🇰🇷韩国组, 🇸🇬新加坡组, 🇺🇸美国组, DIRECT ] }
-  - { name: 🎶Spotify, type: select, proxies: [ 🇺🇸美国组, 🇯🇵日本组, 🇰🇷韩国组, 🇸🇬新加坡组, 🇭🇰香港组, 🇹🇼台湾组, 📦应用服务, DIRECT ] }
+  # 应用服务专区：主开关 "📦应用服务" 切一次全部应用同步生效；各服务也可单独覆盖
+  - { name: 📦应用服务, type: select, proxies: [🇹🇼台湾组, 🇭🇰香港组, 🇯🇵日本组, 🇰🇷韩国组, 🇸🇬新加坡组, 🇺🇸美国组, DIRECT] }
+  - { name: 🎶Spotify,  type: select, proxies: [🇺🇸美国组, 🇯🇵日本组, 🇰🇷韩国组, 🇸🇬新加坡组, 🇭🇰香港组, 🇹🇼台湾组, 📦应用服务, DIRECT] }
 
 # ============================================================
 # 3. 规则集 (Rule Providers)
 # ============================================================
 rule-anchor:
-  ip: &ip {type: http, interval: 86400, behavior: ipcidr, format: mrs}
-  domain: &domain {type: http, interval: 86400, behavior: domain, format: mrs}
+  ip:     &ip     { type: http, interval: 86400, behavior: ipcidr, format: mrs }
+  domain: &domain { type: http, interval: 86400, behavior: domain, format: mrs }
 
 rule-providers:
-  smart-proxy:
-    type: http
-    behavior: classical
-    format: text                 # Surge .conf 文本格式，Mihomo 以 classical 行为解析
-    url: "https://raw.githubusercontent.com/julxxy/smart-proxy-rules/main/smart-proxy.conf"
-    path: ./ruleset/smart-proxy.conf
-    interval: 86400
+  # 个人维护
+  smart-proxy:            { type: http, behavior: classical, format: text, interval: 86400, path: ./ruleset/smart-proxy.conf,            url: "https://raw.githubusercontent.com/julxxy/smart-proxy-rules/main/smart-proxy.conf" }
+  override-direct:        { type: http, behavior: classical, format: text, interval: 86400, path: ./ruleset/override-direct.conf,        url: "https://cdn.jsdelivr.net/gh/julxxy/smart-proxy-rules/override/override-direct.conf" }
+  override-proxy:         { type: http, behavior: classical, format: text, interval: 86400, path: ./ruleset/override-proxy.conf,         url: "https://cdn.jsdelivr.net/gh/julxxy/smart-proxy-rules/override/override-proxy.conf" }
 
-  override-direct:
-    type: http
-    behavior: classical
-    format: text
-    url: "https://cdn.jsdelivr.net/gh/julxxy/smart-proxy-rules/override/override-direct.conf"
-    path: ./ruleset/override-direct.conf
-    interval: 86400
+  # 广告与威胁拦截
+  reject-threat:          { type: http, behavior: classical, format: text, interval: 86400, path: ./ruleset/reject-threat.conf,          url: "https://raw.githubusercontent.com/julxxy/smart-proxy-rules/main/reject/reject-threat.conf" }
+  reject-cn-ads-awavenue: { type: http, behavior: classical, format: yaml, interval: 86400, path: ./ruleset/reject-cn-ads-awavenue.yaml, url: "https://raw.githubusercontent.com/TG-Twilight/AWAvenue-Ads-Rule/main/Filters/AWAvenue-Ads-Rule-Clash-Classical.yaml" }
+  reject-cn-ads-antiad:   { type: http, behavior: domain,    format: yaml, interval: 86400, path: ./ruleset/reject-cn-ads-antiad.yaml,   url: "https://raw.githubusercontent.com/privacy-protection-tools/anti-AD/master/anti-ad-clash.yaml" }
+  reject-hagezi-pro:      { type: http, behavior: domain,    format: text, interval: 86400, path: ./ruleset/reject-hagezi-pro.yaml,      url: "https://fastly.jsdelivr.net/gh/hagezi/dns-blocklists@latest/domains/pro.txt" }
 
-  override-proxy:
-    type: http
-    behavior: classical
-    format: text
-    url: "https://cdn.jsdelivr.net/gh/julxxy/smart-proxy-rules/override/override-proxy.conf"
-    path: ./ruleset/override-proxy.conf
-    interval: 86400
+  # 应用与服务
+  copilot-proxy:          { type: http, behavior: classical, format: yaml, interval: 86400, path: ./ruleset/copilot-proxy.yaml,          url: "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Copilot/Copilot.yaml" }
+  spotify:                { type: http, behavior: classical, format: text, interval: 86400, path: ./ruleset/spotify.list,                url: "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Spotify/Spotify.list" }
+  microsoft-bing:         { type: http, behavior: domain,    format: text, interval: 86400, path: ./ruleset/microsoft-bing.list,         url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/bing.list" }
+  tiktok:                 { <<: *domain, url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/tiktok.mrs" }
 
-  # 个人维护 - 威胁情报（诈骗、钓鱼、恶意软件等）
-  reject-threat:
-    type: http
-    behavior: classical
-    format: text
-    url: "https://raw.githubusercontent.com/julxxy/smart-proxy-rules/main/reject/reject-threat.conf"
-    path: ./ruleset/reject-threat.conf
-    interval: 86400
-
-  # 秋风广告规则 (AWAvenue Ads)
-  reject-cn-ads-awavenue:
-    type: http
-    behavior: classical
-    format: yaml
-    url: "https://raw.githubusercontent.com/TG-Twilight/AWAvenue-Ads-Rule/main/Filters/AWAvenue-Ads-Rule-Clash-Classical.yaml"
-    path: ./ruleset/reject-cn-ads-awavenue.yaml
-    interval: 86400
-
-  # anti-AD
-  reject-cn-ads-antiad:
-    type: http
-    behavior: domain
-    format: yaml
-    url: "https://raw.githubusercontent.com/privacy-protection-tools/anti-AD/master/anti-ad-clash.yaml"
-    path: ./ruleset/reject-cn-ads-antiad.yaml
-    interval: 86400
-
-  # 全球广告/追踪/隐私威胁（HaGeZi Pro，40万条）
-  reject-hagezi-pro:
-    type: http
-    behavior: domain
-    format: text
-    url: "https://fastly.jsdelivr.net/gh/hagezi/dns-blocklists@latest/domains/pro.txt"
-    path: ./ruleset/reject-hagezi-pro.yaml
-    interval: 86400
-
-  private:
-    type: http
-    behavior: domain
-    format: yaml
-    url: "https://fastly.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/private.txt"
-    path: ./ruleset/private.yaml
-    interval: 86400
-
-  spotify:
-    type: http
-    behavior: classical
-    format: text
-    url: "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Spotify/Spotify.list"
-    path: ./ruleset/spotify.list
-    interval: 86400
-
-  copilot-proxy:
-    type: http
-    behavior: classical
-    format: yaml
-    url: "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Copilot/Copilot.yaml"
-    path: ./ruleset/copilot-proxy.yaml
-    interval: 86400
-
-  google:
-    type: http
-    behavior: domain
-    format: yaml
-    url: "https://fastly.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/google.txt"
-    path: ./ruleset/google.yaml
-    interval: 86400
-
-  microsoft-bing:
-    type: http
-    behavior: domain
-    format: text                 # .list 文本格式
-    url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/bing.list"
-    path: ./ruleset/microsoft-bing.list
-    interval: 86400
-
-  gfw:
-    type: http
-    behavior: domain
-    format: yaml
-    url: "https://fastly.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/gfw.txt"
-    path: ./ruleset/gfw.yaml
-    interval: 86400
-
-  tld-not-cn:
-    type: http
-    behavior: domain
-    format: yaml
-    url: "https://fastly.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/tld-not-cn.txt"
-    path: ./ruleset/tld-not-cn.yaml
-    interval: 86400
-
-  telegramcidr:
-    type: http
-    behavior: ipcidr
-    format: yaml
-    url: "https://fastly.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/telegramcidr.txt"
-    path: ./ruleset/telegramcidr.yaml
-    interval: 86400
-
-  lancidr:
-    type: http
-    behavior: ipcidr
-    format: yaml
-    url: "https://fastly.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/lancidr.txt"
-    path: ./ruleset/lancidr.yaml
-    interval: 86400
-
-  tiktok: {<<: *domain, url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/tiktok.mrs"}
+  # 通用路由规则集
+  private:                { type: http, behavior: domain,    format: yaml, interval: 86400, path: ./ruleset/private.yaml,                url: "https://fastly.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/private.txt" }
+  google:                 { type: http, behavior: domain,    format: yaml, interval: 86400, path: ./ruleset/google.yaml,                 url: "https://fastly.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/google.txt" }
+  gfw:                    { type: http, behavior: domain,    format: yaml, interval: 86400, path: ./ruleset/gfw.yaml,                    url: "https://fastly.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/gfw.txt" }
+  tld-not-cn:             { type: http, behavior: domain,    format: yaml, interval: 86400, path: ./ruleset/tld-not-cn.yaml,             url: "https://fastly.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/tld-not-cn.txt" }
+  telegramcidr:           { type: http, behavior: ipcidr,    format: yaml, interval: 86400, path: ./ruleset/telegramcidr.yaml,           url: "https://fastly.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/telegramcidr.txt" }
+  lancidr:                { type: http, behavior: ipcidr,    format: yaml, interval: 86400, path: ./ruleset/lancidr.yaml,                url: "https://fastly.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/lancidr.txt" }
 
 # ============================================================
 # 4. 路由规则 (Rules)
