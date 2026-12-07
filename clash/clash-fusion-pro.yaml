@@ -39,7 +39,7 @@ dns:
 _ua: &ua { User-Agent: ["clash.meta"] }                                                                # 模拟 Clash Meta 的 User-Agent 请求头
 _hc: &hc { enable: true, url: "https://www.gstatic.com/generate_204", interval: 300 }                  # 订阅源健康检查配置
 _mp: &my_proxy_providers [dogess, danta, paopaogou]                                                    # 订阅池列表：新增/删除机场只改这一行，所有策略组自动同步
-_ef: &ef "(?i)Remain|Expired|官网|如需|套餐|去除|剩余|距离|Reset|重置|流量|http|直接|使用|引导|推荐|ninja" # 排除广告/到期/套餐等无效节点
+_ef: &ef "(?i)Remain|Expired|官网|如需|套餐|去除|剩余|距离|Reset|重置|流量|http|直接|使用|引导|推荐|ninja"     # 排除广告/到期/套餐等无效节点
 
 proxy-providers:
   dogess:    { type: http, path: ./proxy_providers/dogess.yaml,    url: "待填写", interval: 86400, health-check: *hc, header: *ua, exclude-filter: *ef }
